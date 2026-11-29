@@ -1,0 +1,48 @@
+{
+ "exe": "/home/alexander/Documents/workspace/builds/llm/strata/tune/vanilla-build/strata-inkling",
+ "args": [
+  "--native",
+  "/home/alexander/Documents/workspace/builds/llm/strata/Strata-data/models/inkling-2-mini/Inkling-2-Mini-SQ-10.strata",
+  "--max-context",
+  "131072",
+  "--kv",
+  "fp8",
+  "--vision",
+  "/home/alexander/Documents/workspace/builds/llm/strata/Strata-data/models/inkling-2-mini/Inkling-2-Mini-Vision-v2.strata",
+  "--vision-reader",
+  "cpu",
+  "--gpus",
+  "1",
+  "--kv-offload",
+  "off",
+  "--chunk",
+  "1024",
+  "--dspark",
+  "/home/alexander/Documents/workspace/builds/llm/Maya-data/models/Inkling-2-Mini/dspark-Inkling-2-Mini-Q8_0.gguf"
+ ],
+ "cwd": "/home/alexander/Documents/workspace/builds/llm/strata/Strata/terminal",
+ "tokenizer": "/home/alexander/Documents/workspace/builds/llm/strata/Strata-data/packs/inkling-2-mini-sq-10/tokenizer",
+ "model_name": "inkling-2-mini-sq-10",
+ "arch": "inkling2_loop",
+ "log": "/home/alexander/Documents/workspace/builds/llm/vanilla-sq10-knobs/kd-120k-c1k.log",
+ "lib_dirs": [],
+ "port": 8080,
+ "drafting": "dflash2",
+ "parallel": 1,
+ "layer_split": "",
+ "gpu": [
+  0
+ ],
+ "gpus_asked": true,
+ "open_browser": false,
+ "env": {
+  "STRATA_INK_SM120_PF_ATTN": "1",
+  "STRATA_INK_SM120_TC_ATTN": "1",
+  "STRATA_INK_TC_ATTN_SPLITS": "64",
+  "STRATA_INK_DRAFTER": "dspark",
+  "STRATA_INK_KV_INIT_CAP": "max",
+  "STRATA_INK_DSPARK_GLOB_INIT": "max",
+  "STRATA_INK_DSPARK_CTX_FMT": "1",
+  "STRATA_INK_DF2_CTXCOST": "0"
+ }
+}

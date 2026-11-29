@@ -1,0 +1,124 @@
+diff --git a/engine/src/inkling2/cuda/ink_dspark.cuh b/engine/src/inkling2/cuda/ink_dspark.cuh
+index fd7910f78..ad09fc32e 100644
+--- a/engine/src/inkling2/cuda/ink_dspark.cuh
++++ b/engine/src/inkling2/cuda/ink_dspark.cuh
+@@ -1167,6 +1167,20 @@ struct InkDSpark {
+     __half*   d_unembed_fp16 = nullptr;  // Optional FP16 unembed on V100 sm_70 (32GB) -> 0.67 ms TC screening!
+     bool cache_is_fp16 = false;
+     bool ctx_is_host[3] = {false, false, false};
++    // STRATA_INK_DSPARK_CTX_FMT=1 (with GLOB_INIT=max and the tensor-core attention): the global layer's context K/V is kept as FP8 with per-(position, head) scales (0.5x the VRAM), read by the same tensor-core block attention.
++    int ctx_fmt[3] = {0, 0, 0};
++    uint8_t* d_ctx_k8[3] = {nullptr, nullptr, nullptr};
++    uint8_t* d_ctx_v8[3] = {nullptr, nullptr, nullptr};
++    float* d_ctx_ks[3] = {nullptr, nullptr, nullptr};
++    float* d_ctx_vs[3] = {nullptr, nullptr, nullptr};
++    InkKvVisitDesc ctx_desc(int il) const {
++        InkKvVisitDesc d{};
++        d.cap_pos = ctx_cap[il]; d.dev_cap = ctx_cap[il]; d.host_cap = 0; d.is_swa = (m.man.c.dspark_is_swa[il] != 0);
++        d.kv_fmt = ctx_fmt[il];
++        if (ctx_fmt[il] == 0) { d.k_f16 = d_ctx_k[il]; d.v_f16 = d_ctx_v[il]; }
++        else { d.k_f8 = d_ctx_k8[il]; d.v_f8 = d_ctx_v8[il]; d.k_sc = d_ctx_ks[il]; d.v_sc = d_ctx_vs[il]; }
++        return d;
++    }
+     void* h_ctx_k_raw[3] = {nullptr, nullptr, nullptr};
+     void* h_ctx_v_raw[3] = {nullptr, nullptr, nullptr};
+ 
+@@ -1278,7 +1292,9 @@ struct InkDSpark {
+         const int swa_cap = std::min(max_ctx, m.man.c.dspark_swa_win + std::max(r.max_batch, 64));
+         const int def_glob = rtx5090::dspark_opt_on() ? 32768
+                            : ((ink_rtx5060ti_cfg(m.primary_gpu).c64_spec && r.max_slots >= 16) ? 256 : 8192);
+-        const int glob_init = (init_glob_ctx > 0) ? std::min(max_ctx, std::max(256, init_glob_ctx)) : std::min(max_ctx, def_glob);
++        int glob_init = (init_glob_ctx > 0) ? std::min(max_ctx, std::max(256, init_glob_ctx)) : std::min(max_ctx, def_glob);
++        // STRATA_INK_DSPARK_GLOB_INIT=<tokens>|max: allocate the drafter's global K/V once at start (growing it needs old+new alive: "Tight VRAM while growing global ctx ... disabling DSpark").
++        if (const char* e = std::getenv("STRATA_INK_DSPARK_GLOB_INIT")) glob_init = (e[0] == 'm') ? max_ctx : std::min(max_ctx, std::max(256, std::atoi(e)));
+         frnn_cap = std::max(64, r.max_batch + 32);
+ 
+         // Pre-check free VRAM so DSpark NEVER crashes with CUDA error 2 (exit 3) on tight 4-16 GB GPUs!
+@@ -1342,6 +1358,17 @@ struct InkDSpark {
+             }
+             ctx_is_host[il] = false;
+             ctx_cap[il] = is_swa_l ? swa_cap : eff_glob_init;
++            static const int want_fmt = [] { const char* e = std::getenv("STRATA_INK_DSPARK_CTX_FMT"); return e ? std::atoi(e) : 0; }();
++            if (!is_swa_l && want_fmt == 1 && ctx_cap[il] >= max_ctx && sm120_cfg(m.primary_gpu).tc_attn && tcattn::force_ref() != 0 && kInkDsparkBlock <= 10) {
++                ctx_fmt[il] = 1;
++                const size_t pos_heads = (size_t)ctx_cap[il] * kInkKVHeads;
++                d_ctx_k8[il] = dalloc<uint8_t>(pos_heads * kInkHeadDim);
++                d_ctx_v8[il] = dalloc<uint8_t>(pos_heads * kInkHeadDim);
++                d_ctx_ks[il] = dalloc<float>(pos_heads);
++                d_ctx_vs[il] = dalloc<float>(pos_heads);
++                std::fprintf(stderr, "[InkDSpark] global ctx %d K/V kept as FP8 (%d tokens)\n", il, ctx_cap[il]);
++                continue;
++            }
+             d_ctx_k[il] = dalloc<__half>((size_t)ctx_cap[il] * kInkKVHeads * kInkHeadDim);
+             d_ctx_v[il] = dalloc<__half>((size_t)ctx_cap[il] * kInkKVHeads * kInkHeadDim);
+         }
+@@ -2076,12 +2103,7 @@ struct InkDSpark {
+             k_dspark_rmsnorm_rope<<<g, 128, 0, r.st>>>(
+                 d_kc_tmp, (const float*)m.trunk_ptr(p + ".self_attn.k_norm_ctx.weight"),
+                 d_pos, m.man.c.dspark_rope_theta, M, kInkKVHeads);
+-            InkKvVisitDesc desc{};
+-            desc.k_f16 = d_ctx_k[il];
+-            desc.v_f16 = d_ctx_v[il];
+-            desc.cap_pos = ctx_cap[il];
+-            desc.is_swa = (m.man.c.dspark_is_swa[il] != 0);
+-            desc.kv_fmt = 0;
++            InkKvVisitDesc desc = ctx_desc(il);
+             k_ink_kv_write<<<g, 128, 0, r.st>>>(d_kc_tmp, d_vc_tmp, nullptr, 0, d_pos, desc, M);
+         }
+         k_dspark_mix_taps_ring<<<M, 256, 0, r.st>>>(
+@@ -2137,14 +2159,14 @@ struct InkDSpark {
+                 // tensor-core kernel in block mode (no bias, no sink, every row sees the whole block) reads each K/V tile once for the 8 rows
+                 bool tc_done = false;
+                 if (m.man.c.dspark_is_swa[il] == 0 && sm120_cfg(m.primary_gpu).tc_attn && tcattn::force_ref() != 0 && B <= 10 && B <= r.tree_cap) {
+-                    InkKvVisitDesc cd{};
+-                    cd.k_f16 = const_cast<__half*>(reinterpret_cast<const __half*>(d_ctx_k[il])); cd.v_f16 = const_cast<__half*>(reinterpret_cast<const __half*>(d_ctx_v[il]));
+-                    cd.cap_pos = ctx_cap[il]; cd.dev_cap = ctx_cap[il]; cd.host_cap = 0; cd.is_swa = false; cd.kv_fmt = 0;
++                    InkKvVisitDesc cd = ctx_desc(il);
++                    cd.is_swa = false;
+                     constexpr int kBlk = tcattn::kFlagNoBias | tcattn::kFlagNoSink | tcattn::kFlagBlockTail;
+                     tc_done = tcattn::launch(r.st, d_q, nullptr, nullptr, cd, nullptr, 0, d_apos, d_k, d_v, nullptr, nullptr, 0, r.d_attn_pm, r.d_attn_pl, r.d_attn_po, B, B, kBlk);
+                     if (tc_done) tcattn::merge(r.st, r.d_attn_pm, r.d_attn_pl, r.d_attn_po, nullptr, d_attn_out, nullptr, d_apos, true, ctx_cap[il], B, B, kBlk);
+                 }
+-                if (!tc_done)
++                if (!tc_done && ctx_fmt[il] != 0) { static bool once = false; if (!once) { once = true; std::fprintf(stderr, "[InkDSpark] ERROR: tensor-core block attention did not run on the FP8 context cache\n"); } }
++                if (!tc_done && ctx_fmt[il] == 0)
+                 k_dspark_block_attn<<<dim3(kInkHeads, B), 128, 0, r.st>>>(
+                     d_q, d_k, d_v, d_ctx_k[il], d_ctx_v[il], d_apos,
+                     m.man.c.dspark_is_swa[il] != 0, m.man.c.dspark_swa_win, ctx_cap[il], B, d_attn_out);
+@@ -2362,7 +2384,9 @@ struct InkDSpark {
+     // Cost of one more verify row, in plain steps, at context position apos: 0 where the K/V is in VRAM (a 24 GB card or more), else about 2.2e-5 per context token
+     // (RTX 5060 Ti: 32K -> 0.7, 128K -> 1.3 measured). A step at or above 0.5 (about 25K tokens) is a plain step.
+     double df2_ctx_cost(int apos) const {
+-        return (df2 && df2->host_codebooks) ? std::min(3.0, 2.2e-5 * (double)std::max(0, apos - 2048)) : 0.0;
++        // STRATA_INK_DF2_CTXCOST=<per context token> (default 2.2e-5): 0 keeps DFlash2 drafting at every context.
++        static const double k = [] { const char* e = std::getenv("STRATA_INK_DF2_CTXCOST"); return e ? std::atof(e) : 2.2e-5; }();
++        return (df2 && df2->host_codebooks) ? std::min(3.0, k * (double)std::max(0, apos - 2048)) : 0.0;
+     }
+     bool df2_plain_ctx(int apos) const { return df2_ctx_cost(apos) >= 0.5; }
+ 
+@@ -2591,6 +2615,10 @@ struct InkDSpark {
+             } else {
+                 if (d_ctx_k[il]) { cudaFree(d_ctx_k[il]); d_ctx_k[il] = nullptr; }
+                 if (d_ctx_v[il]) { cudaFree(d_ctx_v[il]); d_ctx_v[il] = nullptr; }
++                if (d_ctx_k8[il]) { cudaFree(d_ctx_k8[il]); d_ctx_k8[il] = nullptr; }
++                if (d_ctx_v8[il]) { cudaFree(d_ctx_v8[il]); d_ctx_v8[il] = nullptr; }
++                if (d_ctx_ks[il]) { cudaFree(d_ctx_ks[il]); d_ctx_ks[il] = nullptr; }
++                if (d_ctx_vs[il]) { cudaFree(d_ctx_vs[il]); d_ctx_vs[il] = nullptr; }
+             }
+         }
+         auto fr = [](auto*& p) { if (p) { cudaFree(p); p = nullptr; } };
+diff --git a/engine/src/inkling2/cuda/ink_runner.cuh b/engine/src/inkling2/cuda/ink_runner.cuh
+index 140150a9c..ffe1c0d76 100644
+--- a/engine/src/inkling2/cuda/ink_runner.cuh
++++ b/engine/src/inkling2/cuda/ink_runner.cuh
+@@ -2954,7 +2954,9 @@ struct InkCudaRunner {
+                 std::fprintf(stderr, "[Ink5060Ti] compact sizing: free %.0f MiB, swa %.1f MiB, sconv %.1f MiB, ws reserve %.1f MiB, %zu B per global position, device KV that fits %d tokens\n",
+                              (double)vfree / 1048576.0, (double)eff_swa_vram / 1048576.0, (double)sconv_bytes / 1048576.0, (double)ws_reserve / 1048576.0, per_pos_glob, vram_fit_ctx);
+             }
+-            const int c1_init_dev_cap = m.all_sf4_vram ? 10240 : 8192;
++            int c1_init_dev_cap = m.all_sf4_vram ? 10240 : 8192;
++            // STRATA_INK_KV_INIT_CAP=<tokens|max>: allocate this much device K/V up front instead of growing it elastically (growth needs old+new alive and fails with "VRAM exhausted growing elastic global KV").
++            if (const char* e = std::getenv("STRATA_INK_KV_INIT_CAP")) c1_init_dev_cap = std::strcmp(e, "max") == 0 ? (1 << 30) : std::max(256, std::atoi(e));
+             if (m.all_sf4_vram && max_slots == 1 && kv_dtype != InkKvDtype::FP16 && vram_fit_ctx < std::min(max_ctx, c1_init_dev_cap)) {
+                 vram_fit_ctx = std::min(max_ctx, c1_init_dev_cap);
+             }

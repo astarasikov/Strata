@@ -1,0 +1,62 @@
+[
+ {
+  "size_k": 153,
+  "load_s": 6,
+  "wall": 66.2,
+  "timings": {
+   "cache_n": 0,
+   "prompt_n": 159768,
+   "prompt_ms": 40449.9,
+   "prompt_per_token_ms": 0.253,
+   "prompt_per_second": 3949.8,
+   "predicted_n": 3000,
+   "predicted_ms": 25560.5,
+   "predicted_per_token_ms": 8.52,
+   "predicted_per_second": 117.4,
+   "draft_n": 3923,
+   "draft_n_accepted": 1877
+  },
+  "n": 3000,
+  "prompt_tokens": 159768,
+  "text": "1. serve/__init__.py: On Windows, importing the package must set sys.modules[\"_wmi\"] = None so platform.system()/uname()",
+  "text_sha": "a82dc70d4374"
+ },
+ {
+  "size_k": 153,
+  "rep": 0,
+  "wall": 49.3,
+  "timings": {
+   "cache_n": 0,
+   "prompt_n": 159737,
+   "prompt_ms": 40286.5,
+   "prompt_per_token_ms": 0.252,
+   "prompt_per_second": 3965.0,
+   "predicted_n": 1259,
+   "predicted_ms": 8915.2,
+   "predicted_per_token_ms": 7.081,
+   "predicted_per_second": 141.2,
+   "draft_n": 1688,
+   "draft_n_accepted": 893
+  },
+  "n": 1259
+ },
+ {
+  "size_k": 153,
+  "rep": 1,
+  "wall": 66.9,
+  "timings": {
+   "cache_n": 0,
+   "prompt_n": 159742,
+   "prompt_ms": 41030.2,
+   "prompt_per_token_ms": 0.257,
+   "prompt_per_second": 3893.3,
+   "predicted_n": 3000,
+   "predicted_ms": 25645.3,
+   "predicted_per_token_ms": 8.589,
+   "predicted_per_second": 116.4,
+   "draft_n": 4160,
+   "draft_n_accepted": 1878
+  },
+  "n": 3000
+ }
+]

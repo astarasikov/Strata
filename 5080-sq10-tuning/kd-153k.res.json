@@ -1,0 +1,62 @@
+[
+ {
+  "size_k": 153,
+  "load_s": 6,
+  "wall": 67.5,
+  "timings": {
+   "cache_n": 0,
+   "prompt_n": 159768,
+   "prompt_ms": 38794.2,
+   "prompt_per_token_ms": 0.243,
+   "prompt_per_second": 4118.3,
+   "predicted_n": 3000,
+   "predicted_ms": 28466.2,
+   "predicted_per_token_ms": 9.489,
+   "predicted_per_second": 105.4,
+   "draft_n": 3913,
+   "draft_n_accepted": 1707
+  },
+  "n": 3000,
+  "prompt_tokens": 159768,
+  "text": "1. serve/__init__.py: On Windows, importing serve sets sys.modules[\"_wmi\"] to None so platform.system()/uname() use the ",
+  "text_sha": "8c4636d5b2d8"
+ },
+ {
+  "size_k": 153,
+  "rep": 0,
+  "wall": 50.1,
+  "timings": {
+   "cache_n": 0,
+   "prompt_n": 159737,
+   "prompt_ms": 38624.3,
+   "prompt_per_token_ms": 0.242,
+   "prompt_per_second": 4135.7,
+   "predicted_n": 1402,
+   "predicted_ms": 11382.7,
+   "predicted_per_token_ms": 8.119,
+   "predicted_per_second": 123.2,
+   "draft_n": 1827,
+   "draft_n_accepted": 906
+  },
+  "n": 1402
+ },
+ {
+  "size_k": 153,
+  "rep": 1,
+  "wall": 64.0,
+  "timings": {
+   "cache_n": 0,
+   "prompt_n": 159742,
+   "prompt_ms": 38655.2,
+   "prompt_per_token_ms": 0.242,
+   "prompt_per_second": 4132.5,
+   "predicted_n": 3000,
+   "predicted_ms": 25166.3,
+   "predicted_per_token_ms": 8.389,
+   "predicted_per_second": 119.2,
+   "draft_n": 4057,
+   "draft_n_accepted": 1908
+  },
+  "n": 3000
+ }
+]

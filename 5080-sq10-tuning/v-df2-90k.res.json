@@ -1,0 +1,122 @@
+[
+ {
+  "size_k": 60,
+  "load_s": 6,
+  "wall": 42.3,
+  "timings": {
+   "cache_n": 0,
+   "prompt_n": 62234,
+   "prompt_ms": 11621.1,
+   "prompt_per_token_ms": 0.187,
+   "prompt_per_second": 5355.3,
+   "predicted_n": 3000,
+   "predicted_ms": 30522.0,
+   "predicted_per_token_ms": 10.222,
+   "predicted_per_second": 97.8,
+   "draft_n": 3520,
+   "draft_n_accepted": 1167
+  },
+  "n": 3000,
+  "prompt_tokens": 62234,
+  "text": "1. `serve/__init__.py`: on Windows the module sets `sys.modules[\"_wmi\"] = None` before any import that touches `platform",
+  "text_sha": "ab091db78a05"
+ },
+ {
+  "size_k": 60,
+  "rep": 0,
+  "wall": 31.5,
+  "timings": {
+   "cache_n": 0,
+   "prompt_n": 62203,
+   "prompt_ms": 11087.0,
+   "prompt_per_token_ms": 0.178,
+   "prompt_per_second": 5610.4,
+   "predicted_n": 2136,
+   "predicted_ms": 20328.4,
+   "predicted_per_token_ms": 9.517,
+   "predicted_per_second": 105.1,
+   "draft_n": 2401,
+   "draft_n_accepted": 937
+  },
+  "n": 2136
+ },
+ {
+  "size_k": 60,
+  "rep": 1,
+  "wall": 40.0,
+  "timings": {
+   "cache_n": 0,
+   "prompt_n": 62208,
+   "prompt_ms": 11093.2,
+   "prompt_per_token_ms": 0.178,
+   "prompt_per_second": 5607.8,
+   "predicted_n": 3000,
+   "predicted_ms": 28837.7,
+   "predicted_per_token_ms": 9.613,
+   "predicted_per_second": 104.0,
+   "draft_n": 3534,
+   "draft_n_accepted": 1302
+  },
+  "n": 3000
+ },
+ {
+  "size_k": 90,
+  "load_s": 6,
+  "wall": 49.7,
+  "timings": {
+   "cache_n": 0,
+   "prompt_n": 94635,
+   "prompt_ms": 18547.4,
+   "prompt_per_token_ms": 0.196,
+   "prompt_per_second": 5102.3,
+   "predicted_n": 3000,
+   "predicted_ms": 31062.3,
+   "predicted_per_token_ms": 10.403,
+   "predicted_per_second": 96.1,
+   "draft_n": 3513,
+   "draft_n_accepted": 1228
+  },
+  "n": 3000,
+  "prompt_tokens": 94635,
+  "text": "1. `serve/__init__.py`: on `sys.platform == \"win32\"`, `sys.modules[\"_wmi\"]` is set to `None` before any import path that",
+  "text_sha": "80b331c8420b"
+ },
+ {
+  "size_k": 90,
+  "rep": 0,
+  "wall": 40.4,
+  "timings": {
+   "cache_n": 0,
+   "prompt_n": 94604,
+   "prompt_ms": 17941.5,
+   "prompt_per_token_ms": 0.19,
+   "prompt_per_second": 5272.9,
+   "predicted_n": 1928,
+   "predicted_ms": 22385.7,
+   "predicted_per_token_ms": 11.611,
+   "predicted_per_second": 86.1,
+   "draft_n": 2337,
+   "draft_n_accepted": 629
+  },
+  "n": 1928
+ },
+ {
+  "size_k": 90,
+  "rep": 1,
+  "wall": 48.1,
+  "timings": {
+   "cache_n": 0,
+   "prompt_n": 94609,
+   "prompt_ms": 17950.5,
+   "prompt_per_token_ms": 0.19,
+   "prompt_per_second": 5270.5,
+   "predicted_n": 3000,
+   "predicted_ms": 30051.7,
+   "predicted_per_token_ms": 10.017,
+   "predicted_per_second": 99.8,
+   "draft_n": 3567,
+   "draft_n_accepted": 1313
+  },
+  "n": 3000
+ }
+]
